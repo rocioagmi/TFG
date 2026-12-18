@@ -62,7 +62,7 @@ filtrarMuestras <- function(muestras, parametros, estudio_id){
   
   return(list(R1 = salida_R1[filtrado[,2] > 0], 
               R2 = salida_R2[filtrado[,2] > 0],
-              stats = filtrado))
+              filtrado = filtrado))
 }
 
 

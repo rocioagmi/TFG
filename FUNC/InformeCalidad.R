@@ -26,7 +26,7 @@ informeCalidad <- function(estudio_id, muestras, etapa, umbral_calidad = 20, umb
   saveRDS(datosqa, file.path(directorio_salida, "datos_qa.rds"))
   
   cat("Creando informe Rmarkdown\n")
-  archivoRmd <- generarRmd(directorio_salida, timestamp, umbral_calidad, umbral_ee)
+  archivoRmd <- generarRmd(directorio_salida, estudio_id, timestamp, umbral_calidad, umbral_ee)
   rmarkdown::render(archivoRmd, quiet = TRUE, output_file = "informe.html")
   
   ruta <- file.path(directorio_salida, "informe.html")
@@ -166,7 +166,7 @@ extraerCalidad <- function(archivos, hebra, subsample = 100000, ciclos_composici
 }
 
 
-generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) {
+generarRmd <- function(directorio_salida, estudio_id, timestamp, umbral_calidad, umbral_ee) {
   
   archivoRmd <- file.path(directorio_salida, "informe.Rmd")
   
@@ -176,23 +176,37 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
   contenido <- c(
     '---',
     'title: "Control de Calidad"',
+    paste0('subtitle: "', estudio_id, '"'),
     paste0('date: "', fecha_informe, '"'),
     'output:', 
     '  html_document:',
-    '    toc: true',
-    '    toc_float: true',
     '    theme: flatly',
-    '    code_folding: hide',
+    '    toc: true',
+    '    toc_depth: 3',
+    '    toc_float: true',
+    '    number_sections: true',
     '---',
     '',
+    '<style>',
+    '#header { background-color: #E8F0F8; padding: 18px 22px; border-radius: 8px; margin-bottom: 25px; }',
+    'h1.title { font-size: 28px; line-height: 1.2; color: #24476A; margin-top:0; }',
+    'h3.subtitle { font-size: 24px; color: #456987; }',
+    'h4.date { font-size: 13px; color: #456987; }',
+    'h1 { font-size: 24px; }',
+    'h2 { font-size: 20px; }',
+    'h3 { font-size: 17px; }',
+    'body { font-size: 14px; }',
+    '</style>',
+    '',
     '```{r setup, include = FALSE}',
-    'knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
-                          fig.width = 12, fig.height = 7)',
+    'knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, fig.width = 12, fig.height = 7)',
     'library(ggplot2)',
     'library(dplyr)',
     'library(knitr)',
     'library(DT)',
+    '```',
     '',
+    '```{r cargar-rds}',
     'datos <- readRDS("datos_qa.rds")',
     'calidad_ciclo <- datos$calidad_ciclo',
     'estadisticas <- datos$estadisticas',
@@ -206,7 +220,7 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     paste0('umbral_ee <- ', umbral_ee),
     '```',
     '',
-    '## Resumen General',
+    '# Resumen General',
     '',
     'La tabla recoge las estadísticas básicas de cada archivo, ordenados por calidad media ascendente.  ',
     'Los valores se calculan sobre un subconjunto de hasta 100000 reads por archivo.  ',
@@ -234,7 +248,7 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     '',
     '---',
     '',
-    '## 1. Calidad por posición y hebra',
+    '# Calidad por posición y hebra',
     '',
     'Puntuación de calidad Phred por posición en el read.  ',
     'Cada muestra se representa con dos líneas: la mediana en azul y el primer cuartil Q25 en naranja.  ',
@@ -255,7 +269,7 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     '',
     '---',
     '',
-    '## 2. Distribución de longitudes',
+    '# Distribución de longitudes',
     '',
     'Número de reads por longitud de secuencia (pb).',
     '',
@@ -278,7 +292,7 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     '',
     '---',
     '',
-    '## 3. Error Esperado acumulado (EE)',
+    '# Error Esperado acumulado (EE)',
     '',
     'Error esperado (EE) acumulado a lo largo de la posición en el read.  ',
     'Para cada muestra se trazan tres curvas, la mediana en azul, el percentil 75 en naranja y el percentil 90 en morado.  ',
@@ -297,7 +311,7 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     '',
     '---',
     '',
-    '## 4. Composición de bases por posición y hebra',
+    '# Composición de bases por posición y hebra',
     '',
     'Porcentaje de cada base (A, C, G, T) por posición en los primeros 30 ciclos, agrupando todas las muestras.',
     '',
@@ -321,7 +335,7 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     '',
     '---',
     '',
-    '## 5. Archivos por debajo del umbral de calidad',
+    '# Archivos por debajo del umbral de calidad',
     '',
     'Comprobación del umbral de calidad media por archivo.  ', 
     'Si se detectan archivos por debajo del umbral mínimo de calidad, se muestra la tabla de estadísticas y el perfil de calidad por posición de los 10 primeros.',
@@ -354,10 +368,10 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     '',
     '```{r graficos_problematicas, fig.height = 4, results = "asis"}',
     'if (nrow(muestras_bajas) > 0) {',
-    '  cat("\\n### Perfil por archivo\\n\\n")',
+    '  cat("\\n## Perfil por archivo\\n\\n")',
     '  muestras_mostrar <- head(muestras_bajas$muestra, 10)',
     '  for (m in muestras_mostrar) {',
-    '    cat("\\n#### Archivo:", m, "\\n\\n")',    
+    '    cat("\\n### Archivo:", m, "\\n\\n")',    
     '    datos_muestra <- filter(calidad_ciclo, muestra == m)',
     '    p_individual <- ggplot(datos_muestra, aes(x = ciclo, y = calidad_media)) +',
     '      geom_line(color = "darkred", linewidth = 1.2) +',
@@ -377,7 +391,7 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     '',
     '---',
     '',
-    '## 6. Distribución de calidad media',
+    '# Distribución de calidad media',
     '',
     'Distribución de la calidad media Phred por archivo, diferenciando R1 y R2.',
     '',
@@ -392,7 +406,7 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     '',
     '---',
     '',
-    '## 7. Contenido GC',
+    '# Contenido GC',
     '',
     'Distribución de densidad del contenido GC por lectura, agrupando R1 y R2.  ',
     'La línea discontinua marca el 50% como referencia visual.',
@@ -408,7 +422,7 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     '',
     '---',
     '',
-    '## 8. Conclusiones',
+    '# Conclusiones',
     '',
     '```{r conclusiones, results="asis"}',
     'reads_analizados <- sum(estadisticas$reads_analizados, na.rm = TRUE)',
@@ -430,7 +444,7 @@ generarRmd <- function(directorio_salida, timestamp, umbral_calidad, umbral_ee) 
     '',
     '---',
     '',
-    paste0('*Informe generado el ', fecha_informe, '*')
+    paste0('*Informe del estudio ', estudio_id, ' generado el ', fecha_informe, '*')
   )
   
   writeLines(contenido, archivoRmd)
