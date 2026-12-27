@@ -12,10 +12,23 @@ library(rmarkdown)
 
 
 # ================================================
+# CARGA DE FUNCIONES
+# ================================================
+source("FUNC/busquedaHibrida.R")
+source("FUNC/filtradoBusqueda.R")
+source("FUNC/mostrarTabla.R")
+source("FUNC/descargarMuestras.R")
+source("FUNC/informeCalidad.R")
+source("FUNC/filtrarMuestras.R")
+source("FUNC/flujoTrabajoDada.R")
+source("FUNC/procesarSecuencias.R")
+source("FUNC/asignarTaxonomia.R")
+source("FUNC/informeTaxonomia.R")
+
+
+# ================================================
 # BÚSQUEDA PROGRAMÁTICA (EBI/ENA)                 
 # ================================================
-source("FUNC/BusquedaHibrida.R")
-source("FUNC/FiltradoBusqueda.R")
 
 query <- "(multiple sclerosis) OR MS OR RRMS OR SPMS OR PPMS OR (relapsing remitting) OR (primary progressive) OR (secondary progressive)"
 
@@ -49,7 +62,6 @@ if (is.null(busqueda_filtrada) || nrow(busqueda_filtrada) == 0) {
 # MUESTRA TABLA CON LOS RESULTADOS DE BÚSQUEDA FILTRADOS PARA SU SELECCIÓN
 # ---------------------------------------------------------------------------
 cat("Abriendo aplicación Shiny para explorar y descargar resultados.\n")
-source("FUNC/mostrarTabla.R")
 
 df_final <- mostrarTabla(busqueda_filtrada)
 
@@ -66,8 +78,6 @@ dir.create("INPUT/DATA", recursive = TRUE, showWarnings = FALSE)
 # ------------------------------------------------
 # FUNCIÓN DE DESCARGA DE MUESTRAS
 # ------------------------------------------------
-source("FUNC/DescargarMuestras.R")
-
 muestras <- obtenerMuestras(df_final)
 
 estudios_ids <- unique(muestras$study_accession)
@@ -108,11 +118,13 @@ for (estudio in estudio_ids) {
 # -------------------------------------------------
 # INFORME DE CALIDAD DE SECUENCIACIÓN              
 # -------------------------------------------------
-# Carga la función para generar informes FastQC
-source("FUNC/InformeCalidad.R")
 
 # Genera informe de calidad para cada estudio
+
 estudio <- names(estudios)[1]
+#1 <- "PRJEB34168"
+#2 <- "PRJNA875026"
+
 muestras <- estudios[[estudio]]
 
 datos_qa <- informeCalidad(estudio_id = estudio, 
@@ -124,12 +136,9 @@ datos_qa <- informeCalidad(estudio_id = estudio,
 # ------------------------------------------------
 # FILTRADO DE CALIDAD CON DADA2                   
 # ------------------------------------------------
-# Carga función de filtrado 
-source("FUNC/FiltrarMuestras.R")
-
 propuesta <- proponerParametros(datos_qa, umbral_calidad = 20)
 parametros <- confirmarParametros(propuesta, interactivo = TRUE)
-filtrarMuestras(muestras, parametros, estudio)
+resultado_filtrado <- filtrarMuestras(muestras, parametros, estudio)
 
 
 # Lista todos los archivos filtrados generados para el estudio actual
@@ -151,8 +160,8 @@ if(any(grepl("_R1", listadoFiltrado))){
 # -------------------------------------------
 # INFORME DE CALIDAD POST FILTRADO
 # -------------------------------------------
+
 # Reutiliza funciones para evaluar mejora tras filtrado
-source("FUNC/InformeCalidad.R")
 muestras_filtradas <- list(R1 = fR1, R2 = fR2)
 
 datos_qa_post <- informeCalidad(estudio_id = estudio,
@@ -169,30 +178,38 @@ datos_qa_post <- informeCalidad(estudio_id = estudio,
 # -------------------------------------------
 # FLUJO PRINCIPAL DADA2
 # -------------------------------------------
-# Carga la función que ejecuta: learnErrors, derep, dada, mergePairs
-source("FUNC/FlujoTrabajoDada.R")
+
 # Procesa lecturas filtradas y devuelve la tabla de conteos de secuencias
-union <- flujoTrabajoDada(muestras_filtradas$R1, muestras_filtradas$R2, estudio)
+resultado <- flujoTrabajoDada(muestras_filtradas$R1, muestras_filtradas$R2, estudio)
 
 
 # --------------------------------------------------------------------
 # CONSTRUCCIÓN DE LA TABLA DE SECUENCIAS Y ELIMINACIÓN DE QUIMERAS
 # --------------------------------------------------------------------
-# Construye la matriz de conteos de ASVs y elimina secuencias quiméricas
-source("FUNC/procesarSecuencias.R")
-tabSinQuim <- procesarSecuencias(union, estudio)
+tabSinQuim <- procesarSecuencias(resultado$union, estudio)
 
 
 # ------------------------------------------
 # ASIGNACIÓN TAXONÓMICA
 # ------------------------------------------
-source("FUNC/AsignarTaxonomia.R")
+
 # Aplica asignación taxonómica a la tabla sin quimeras
 asignarTaxonomia(tabSinQuim, estudio)
 
 
 # -----------------------------------------
-# INFORME FINAL
+# INFORME TAXONOMÍA
 # -----------------------------------------
-source("FUNC/InformeFinal.R")
-informeFinal()
+extraerDatos(estudio_id = "PRJEB34168",
+             union = readRDS("OUTPUT/PRJEB34168/RDS/union.Rds"),
+             tabSinQuim = readRDS("OUTPUT/PRJEB34168/RDS/tabSinQuim.Rds"),
+             taxa = readRDS("OUTPUT/PRJEB34168/TAXONOMIA/taxonomia.Rds"),
+             seqtab = readRDS("OUTPUT/PRJEB34168/RDS/seqtab.Rds"))
+informeTaxonomia("PRJEB34168")
+
+extraerDatos(estudio_id = "PRJNA875026",
+             union = readRDS("OUTPUT/PRJNA875026/RDS/union.Rds"),
+             tabSinQuim = readRDS("OUTPUT/PRJNA875026/RDS/tabSinQuim.Rds"),
+             taxa = readRDS("OUTPUT/PRJNA875026/RDS/taxonomia.Rds"),
+             seqtab = readRDS("OUTPUT/PRJNA875026/RDS/seqtab.Rds"))
+informeTaxonomia("PRJNA875026")
